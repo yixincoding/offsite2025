@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>炫酷年会抽奖程序</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#6366f1',
+            secondary: '#a855f7',
+            accent: '#ec4899',
+            dark: '#0f172a',
+            light: '#f8fafc'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'spin-slow': 'spin 3s linear infinite',
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 3s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .text-shadow {
+        text-shadow: 0 0 10px rgba(99, 102, 241, 0.8), 0 0 20px rgba(99, 102, 241, 0.5);
+      }
+      .text-shadow-lg {
+        text-shadow: 0 0 15px rgba(168, 85, 247, 0.9), 0 0 30px rgba(168, 85, 247, 0.6);
+      }
+      .bg-gradient-neon {
+        background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+      }
+      .border-glow {
+        box-shadow: 0 0 5px rgba(99, 102, 241, 0.5), 0 0 10px rgba(99, 102, 241, 0.3);
+      }
+      .border-glow-lg {
+        box-shadow: 0 0 10px rgba(168, 85, 247, 0.7), 0 0 20px rgba(168, 85, 247, 0.5);
+      }
+      .word-cloud-item {
+        position: absolute;
+        transition: all 0.3s ease;
+        cursor: default;
+        user-select: none;
+      }
+      .word-cloud-item.active {
+        animation: highlight 0.5s ease-in-out infinite alternate;
+      }
+      @keyframes highlight {
+        from {
+          transform: scale(1);
+          opacity: 1;
+        }
+        to {
+          transform: scale(1.2);
+          opacity: 0.8;
+        }
+      }
+      .lottery-animation {
+        animation: lotterySpin 0.1s linear infinite;
+      }
+      @keyframes lotterySpin {
+        from {
+          transform: translate(-50%, -50%) rotate(0deg);
+        }
+        to {
+          transform: translate(-50%, -50%) rotate(360deg);
+        }
+      }
+      .prize-animation {
+        animation: prizePop 0.5s ease-out;
+      }
+      @keyframes prizePop {
+        0% {
+          transform: scale(0);
+          opacity: 0;
+        }
+        50% {
+          transform: scale(1.2);
+          opacity: 1;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+    }
+  </style>
+</head>
+<body class="bg-dark text-light min-h-screen overflow-hidden">
+  <!-- 背景图 -->
+  <div class="fixed inset-0 z-0 opacity-30">
+    <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/19fae6307d594536ac636a096bacdde0~tplv-a9rns2rl98-image.image?rcl=20251101172421B44AC7EFE51297C33727&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1764581071&x-signature=FqzuELz42acjHIHzgxwbK3BnQwk%3D" 
+         alt="背景" class="w-full h-full object-cover">
+  </div>
+  
+  <!-- 主容器 -->
+  <div class="relative z-10 container mx-auto px-4 py-6 flex flex-col h-screen">
+    <!-- 顶部导航 -->
+    <header class="flex justify-between items-center mb-6">
+      <div class="flex items-center">
+        <i class="fa fa-trophy text-accent text-3xl mr-3 animate-pulse-fast"></i>
+        <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-neon">炫酷年会抽奖</h1>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <div class="flex items-center bg-gray-800 bg-opacity-50 rounded-lg px-4 py-2 border border-gray-700">
+          <i class="fa fa-users text-primary mr-2"></i>
+          <span id="total-participants" class="font-medium">0</span>
+          <span class="text-gray-400 ml-1">人参与</span>
+        </div>
+        
+        <div class="flex items-center bg-gray-800 bg-opacity-50 rounded-lg px-4 py-2 border border-gray-700">
+          <i class="fa fa-trophy text-accent mr-2"></i>
+          <span id="total-winners" class="font-medium">0</span>
+          <span class="text-gray-400 ml-1">人已中奖</span>
+        </div>
+        
+        <div class="flex items-center bg-gray-800 bg-opacity-50 rounded-lg px-4 py-2 border border-gray-700">
+          <i class="fa fa-star text-accent mr-2"></i>
+          <span id="current-round" class="font-medium">1</span>
+          <span class="text-gray-400 ml-1">轮</span>
+        </div>
+      </div>
+    </header>
+    
+    <!-- 主内容区 -->
+    <main class="flex flex-1 gap-6 overflow-hidden">
+      <!-- 左侧抽奖区 -->
+      <section class="w-3/5 bg-gray-900 bg-opacity-60 rounded-xl border border-gray-800 p-6 flex flex-col relative overflow-hidden">
+        <!-- 轮次标题 -->
+        <div class="text-center mb-4">
+          <h2 id="round-title" class="text-2xl font-bold text-shadow">第一轮抽奖</h2>
+          <p id="round-description" class="text-gray-400 mt-1">点击开始按钮启动抽奖</p>
+        </div>
+        
+        <!-- 词云容器 -->
+        <div id="word-cloud-container" class="flex-1 relative rounded-lg overflow-hidden bg-gray-800 bg-opacity-30 border border-gray-700">
+          <!-- 词云将通过JS动态生成 -->
+          <div class="absolute inset-0 flex items-center justify-center">
+            <p id="empty-state" class="text-gray-500 text-center">
+              <i class="fa fa-info-circle text-2xl mb-2 block"></i>
+              请先导入参与者名单
+            </p>
+          </div>
+        </div>
+        
+        <!-- 抽奖控制区 -->
+        <div class="mt-6 flex flex-col items-center">
+          <div class="flex space-x-4 mb-4">
+            <button id="prev-round" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg border border-gray-700 transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
+              <i class="fa fa-chevron-left mr-2"></i>上一轮
+            </button>
+            
+            <button id="next-round" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg border border-gray-700 transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
+              下一轮<i class="fa fa-chevron-right ml-2"></i>
+            </button>
+          </div>
+          
+          <div class="flex items-center space-x-4">
+            <div class="bg-gray-800 bg-opacity-50 rounded-lg px-4 py-2 border border-gray-700 flex items-center">
+              <label for="prize-count" class="text-gray-400 mr-2">中奖人数:</label>
+              <input type="number" id="prize-count" min="1" max="10" value="10" class="bg-gray-700 text-light rounded px-2 py-1 w-16 focus:outline-none focus:ring-2 focus:ring-primary">
+              <span class="text-xs text-gray-500 ml-2">1-10人</span>
+            </div>
+            
+            <button id="start-lottery" class="bg-primary hover:bg-primary/80 text-white px-8 py-3 rounded-lg text-lg font-bold transition-all border-glow hover:border-glow-lg flex items-center">
+              <i class="fa fa-play mr-2"></i>开始抽奖
+            </button>
+          </div>
+        </div>
+      </section>
+      
+      <!-- 右侧中奖名单 -->
+      <section class="w-2/5 bg-gray-900 bg-opacity-60 rounded-xl border border-gray-800 p-6 flex flex-col">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-xl font-bold text-shadow">中奖名单</h2>
+          <div class="flex space-x-2">
+            <button id="import-participants" class="bg-secondary hover:bg-secondary/80 text-white px-3 py-1 rounded-lg text-sm transition-all flex items-center">
+              <i class="fa fa-upload mr-1"></i>导入参与者
+            </button>
+            <button id="import-existing-winners" class="bg-accent hover:bg-accent/80 text-white px-3 py-1 rounded-lg text-sm transition-all flex items-center">
+              <i class="fa fa-trophy mr-1"></i>导入已中奖
+            </button>
+          </div>
+        </div>
+        
+        <!-- 名单切换标签 -->
+        <div class="flex border-b border-gray-700 mb-4 overflow-x-auto">
+          <button class="round-tab px-4 py-2 text-primary border-b-2 border-primary font-medium" data-round="all">全部</button>
+          <!-- 轮次标签将通过JS动态生成 -->
+        </div>
+        
+        <!-- 中奖名单容器 -->
+        <div id="winners-container" class="flex-1 overflow-y-auto pr-2 space-y-4">
+          <!-- 中奖名单将通过JS动态生成 -->
+          <div class="text-center text-gray-500 py-8">
+            <i class="fa fa-trophy text-4xl mb-3 text-gray-700"></i>
+            <p>暂无中奖记录</p>
+          </div>
+        </div>
+        
+        <!-- 导出按钮 -->
+        <div class="mt-4 text-center">
+          <button id="export-winners" class="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded-lg border border-gray-700 transition-all flex items-center mx-auto">
+            <i class="fa fa-download mr-2"></i>导出中奖名单
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+  
+  <!-- 导入参与者模态框 -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black bg-opacity-70"></div>
+    <div class="relative z-10 max-w-md mx-auto mt-20 bg-gray-900 rounded-xl border border-gray-700 p-6 shadow-xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-xl font-bold text-shadow">导入参与者名单</h3>
+        <button id="close-import-modal" class="text-gray-400 hover:text-white">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="block text-gray-400 mb-2">方式一：粘贴名单</label>
+          <textarea id="name-list" rows="6" placeholder="请输入或粘贴参与者名单，每行一个名字" class="w-full bg-gray-800 text-light rounded-lg p-3 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+          <p class="text-xs text-gray-500 mt-1">每行输入一个名字，支持批量粘贴</p>
+        </div>
+        
+        <div>
+          <label class="block text-gray-400 mb-2">方式二：上传文件</label>
+          <input type="file" id="name-file" accept=".txt,.csv" class="w-full bg-gray-800 text-light rounded-lg p-3 border border-gray-700">
+          <p class="text-xs text-gray-500 mt-1">支持TXT或CSV格式，每行一个名字</p>
+        </div>
+        
+        <div class="pt-4 flex justify-end">
+          <button id="confirm-import" class="bg-primary hover:bg-primary/80 text-white px-6 py-2 rounded-lg transition-all">
+            确认导入
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 导入已中奖名单模态框 -->
+  <div id="import-existing-winners-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black bg-opacity-70"></div>
+    <div class="relative z-10 max-w-md mx-auto mt-20 bg-gray-900 rounded-xl border border-gray-700 p-6 shadow-xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-xl font-bold text-shadow">导入已中奖名单</h3>
+        <button id="close-existing-winners-modal" class="text-gray-400 hover:text-white">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="block text-gray-400 mb-2">方式一：粘贴名单</label>
+          <textarea id="existing-winners-list" rows="6" placeholder="请输入或粘贴已中奖者名单，每行一个名字" class="w-full bg-gray-800 text-light rounded-lg p-3 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-accent"></textarea>
+          <p class="text-xs text-gray-500 mt-1">每行输入一个名字，支持批量粘贴</p>
+        </div>
+        
+        <div>
+          <label class="block text-gray-400 mb-2">方式二：上传文件</label>
+          <input type="file" id="existing-winners-file" accept=".txt,.csv" class="w-full bg-gray-800 text-light rounded-lg p-3 border border-gray-700">
+          <p class="text-xs text-gray-500 mt-1">支持TXT或CSV格式，每行一个名字</p>
+        </div>
+        
+        <div class="pt-4 flex justify-end">
+          <button id="confirm-existing-winners-import" class="bg-accent hover:bg-accent/80 text-white px-6 py-2 rounded-lg transition-all">
+            确认导入
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 中奖结果模态框 -->
+  <div id="result-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black bg-opacity-80"></div>
+    <div class="relative z-10 max-w-2xl mx-auto mt-40 bg-gray-900 rounded-xl border border-gray-700 p-8 shadow-xl">
+      <div class="text-center mb-6">
+        <h3 id="result-round-title" class="text-2xl font-bold text-shadow-lg">第1轮中奖结果</h3>
+        <p class="text-gray-400 mt-1">恭喜以下中奖者！</p>
+      </div>
+      
+      <div id="result-names" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        <!-- 中奖名单将通过JS动态生成 -->
+      </div>
+      
+      <div class="text-center">
+        <button id="close-result-modal" class="bg-primary hover:bg-primary/80 text-white px-8 py-3 rounded-lg text-lg font-bold transition-all">
+          确认
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 73个常见中外人名（中文名以拼音呈现）
+    const sampleNames = [
+      // 中文姓名（拼音）
+      "Zhang Wei", "Li Na", "Wang Tao", "Zhao Yang", "Chen Yu",
+      "Huang Jing", "Zhou Jian", "Wu Jia", "Xu Feng", "Sun Yi",
+      "Ma Hao", "Zhu Lin", "Hu Ping", "Guo Qiang", "He Xin",
+      "Liang Yun", "Gao Jie", "Zheng Kai", "Xie Lei", "Song Jia",
+      "Tang Bin", "Feng Yuan", "Cao Hui", "Peng Bo", "Xiang Lin",
+      "Deng Chao", "Zou Wei", "Yu Yang", "Tan Jia", "Shi Lei",
+      "Meng Qi", "Xiao Jie", "Yan Bing", "Qin Feng", "Jiang Hua",
+      "Yuan Xiao", "Li Xiao Long", "Zhang San Feng", "Wang Wu",
+      
+      // 外国姓名
+      "John Smith", "Emma Johnson", "Michael Brown", "Olivia Davis", 
+      "William Wilson", "Sophia Taylor", "James Anderson", "Ava Thomas",
+      "Robert Jackson", "Isabella White", "David Harris", "Mia Martin",
+      "Richard Thompson", "Charlotte Garcia", "Joseph Martinez", "Amelia Robinson",
+      "Thomas Clark", "Harper Rodriguez", "Daniel Lewis", "Abigail Lee",
+      "Matthew Walker", "Elizabeth Hall", "Anthony Allen", "Sofia Young",
+      "Mark King", "Ella Wright", "Donald Scott", "Madison Green",
+      "Steven Adams", "Scarlett Baker", "Andrew Gonzalez", "Victoria Nelson",
+      "Paul Carter", "Avery Mitchell", "Kevin Perez", "Evelyn Roberts",
+      "Jason Turner", "Lily Phillips", "Jeffrey Campbell", "Nora Parker",
+      "Ryan Evans", "Hannah Edwards", "Gary Collins", "Luna Stewart",
+      "Brian Sanchez", "Zoe Morris", "Edward Rogers", "Hazel Reed"
+    ];
+    
+    // 全局数据
+    const lotteryApp = {
+      participants: [], // 所有参与者
+      usedParticipants: new Set(), // 已中奖的参与者
+      rounds: [
+        { id: 1, title: '第一轮抽奖', count: 10, winners: [] } // 默认每轮10人
+      ],
+      currentRoundIndex: 0,
+      isRunning: false,
+      animationFrameId: null,
+      wordCloudItems: [],
+      
+      // 颜色配置
+      colors: [
+        '#6366f1', '#a855f7', '#ec4899', '#f43f5e', '#ef4444',
+        '#f97316', '#eab308', '#84cc16', '#22c55e', '#06b6d4',
+        '#3b82f6', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e'
+      ],
+      
+      // 字体大小范围
+      fontSizeRange: { min: 14, max: 30 },
+      
+      // DOM元素
+      elements: {
+        wordCloudContainer: document.getElementById('word-cloud-container'),
+        emptyState: document.getElementById('empty-state'),
+        startLotteryBtn: document.getElementById('start-lottery'),
+        prevRoundBtn: document.getElementById('prev-round'),
+        nextRoundBtn: document.getElementById('next-round'),
+        roundTitle: document.getElementById('round-title'),
+        roundDescription: document.getElementById('round-description'),
+        currentRoundSpan: document.getElementById('current-round'),
+        totalParticipantsSpan: document.getElementById('total-participants'),
+        totalWinnersSpan: document.getElementById('total-winners'),
+        prizeCountInput: document.getElementById('prize-count'),
+        importParticipantsBtn: document.getElementById('import-participants'),
+        importExistingWinnersBtn: document.getElementById('import-existing-winners'),
+        exportWinnersBtn: document.getElementById('export-winners'),
+        winnersContainer: document.getElementById('winners-container'),
+        importModal: document.getElementById('import-modal'),
+        closeImportModalBtn: document.getElementById('close-import-modal'),
+        nameListTextarea: document.getElementById('name-list'),
+        nameFileInput: document.getElementById('name-file'),
+        confirmImportBtn: document.getElementById('confirm-import'),
+        importExistingWinnersModal: document.getElementById('import-existing-winners-modal'),
+        closeExistingWinnersModalBtn: document.getElementById('close-existing-winners-modal'),
+        existingWinnersList: document.getElementById('existing-winners-list'),
+        existingWinnersFile: document.getElementById('existing-winners-file'),
+        confirmExistingWinnersImportBtn: document.getElementById('confirm-existing-winners-import'),
+        resultModal: document.getElementById('result-modal'),
+        closeResultModalBtn: document.getElementById('close-result-modal'),
+        resultRoundTitle: document.getElementById('result-round-title'),
+        resultNames: document.getElementById('result-names')
+      }
+    };
+    
+    // 初始化应用
+    function initApp() {
+      // 预设示例名单
+      lotteryApp.elements.nameListTextarea.value = sampleNames.join('\n');
+      updateUI();
+      bindEvents();
+    }
+    
+    // 更新UI
+    function updateUI() {
+      const currentRound = lotteryApp.rounds[lotteryApp.currentRoundIndex];
+      
+      // 更新轮次信息
+      lotteryApp.elements.roundTitle.textContent = currentRound.title;
+      lotteryApp.elements.currentRoundSpan.textContent = currentRound.id;
+      lotteryApp.elements.prizeCountInput.value = currentRound.count;
+      
+      // 更新参与者总数和已中奖人数
+      lotteryApp.elements.totalParticipantsSpan.textContent = lotteryApp.participants.length;
+      lotteryApp.elements.totalWinnersSpan.textContent = lotteryApp.usedParticipants.size;
+      
+      // 验证中奖人数是否在有效范围内
+      const isValidCount = currentRound.count >= 1 && currentRound.count <= 10;
+      
+      // 更新按钮状态
+      lotteryApp.elements.prevRoundBtn.disabled = lotteryApp.currentRoundIndex === 0;
+      lotteryApp.elements.startLotteryBtn.disabled = 
+        lotteryApp.participants.length === 0 || 
+        !isValidCount ||
+        (lotteryApp.participants.length - lotteryApp.usedParticipants.size) < currentRound.count;
+      
+      // 更新开始按钮文本
+      lotteryApp.elements.startLotteryBtn.innerHTML = lotteryApp.isRunning 
+        ? '<i class="fa fa-stop mr-2"></i>停止抽奖' 
+        : '<i class="fa fa-play mr-2"></i>开始抽奖';
+      
+      // 更新词云
+      if (lotteryApp.participants.length > 0) {
+        lotteryApp.elements.emptyState.classList.add('hidden');
+        renderWordCloud();
+      } else {
+        lotteryApp.elements.emptyState.classList.remove('hidden');
+        clearWordCloud();
+      }
+      
+      // 更新中奖名单（按轮次倒序）
+      renderWinnersList();
+      
+      // 更新轮次标签
+      renderRoundTabs();
+    }
+    
+    // 绑定事件
+    function bindEvents() {
+      // 开始/停止抽奖
+      lotteryApp.elements.startLotteryBtn.addEventListener('click', toggleLottery);
+      
+      // 上一轮/下一轮
+      lotteryApp.elements.prevRoundBtn.addEventListener('click', () => {
+        if (lotteryApp.currentRoundIndex > 0) {
+          lotteryApp.currentRoundIndex--;
+          updateUI();
+        }
+      });
+      
+      lotteryApp.elements.nextRoundBtn.addEventListener('click', () => {
+        navigateToNextRound();
+      });
+      
+      // 中奖人数输入（限制1-10）
+      lotteryApp.elements.prizeCountInput.addEventListener('change', (e) => {
+        let count = parseInt(e.target.value) || 1;
+        // 强制限制在1-10范围内
+        count = Math.max(1, Math.min(10, count));
+        
+        const currentRound = lotteryApp.rounds[lotteryApp.currentRoundIndex];
+        currentRound.count = count;
+        e.target.value = count; // 确保显示的值是正确的
+        updateUI();
+      });
+      
+      // 实时检查输入值
+      lotteryApp.elements.prizeCountInput.addEventListener('input', (e) => {
+        const value = e.target.value;
+        // 只允许数字
+        if (!/^\d*$/.test(value)) {
+          e.target.value = value.replace(/[^\d]/g, '');
+        }
+      });
+      
+      // 导入参与者
+      lotteryApp.elements.importParticipantsBtn.addEventListener('click', () => {
+        lotteryApp.elements.importModal.classList.remove('hidden');
+      });
+      
+      // 关闭导入模态框
+      lotteryApp.elements.closeImportModalBtn.addEventListener('click', () => {
+        lotteryApp.elements.importModal.classList.add('hidden');
+      });
+      
+      // 确认导入参与者
+      lotteryApp.elements.confirmImportBtn.addEventListener('click', importParticipants);
+      
+      // 参与者文件上传
+      lotteryApp.elements.nameFileInput.addEventListener('change', handleFileUpload);
+      
+      // 导入已中奖名单
+      lotteryApp.elements.importExistingWinnersBtn.addEventListener('click', () => {
+        lotteryApp.elements.importExistingWinnersModal.classList.remove('hidden');
+      });
+      
+      // 关闭已中奖名单模态框
+      lotteryApp.elements.closeExistingWinnersModalBtn.addEventListener('click', () => {
+        lotteryApp.elements.importExistingWinnersModal.classList.add('hidden');
+      });
+      
+      // 确认导入已中奖名单
+      lotteryApp.elements.confirmExistingWinnersImportBtn.addEventListener('click', importExistingWinners);
+      
+      // 已中奖名单文件上传
+      lotteryApp.elements.existingWinnersFile.addEventListener('change', handleExistingWinnersFileUpload);
+      
+      // 关闭结果模态框 - 自动进入下一轮
+      lotteryApp.elements.closeResultModalBtn.addEventListener('click', () => {
+        lotteryApp.elements.resultModal.classList.add('hidden');
+        navigateToNextRound(); // 关闭结果后自动进入下一轮
+      });
+      
+      // 导出中奖名单
+      lotteryApp.elements.exportWinnersBtn.addEventListener('click', exportWinners);
+      
+      // 点击模态框背景关闭
+      lotteryApp.elements.importModal.addEventListener('click', (e) => {
+        if (e.target === lotteryApp.elements.importModal) {
+          lotteryApp.elements.importModal.classList.add('hidden');
+        }
+      });
+      
+      lotteryApp.elements.importExistingWinnersModal.addEventListener('click', (e) => {
+        if (e.target === lotteryApp.elements.importExistingWinnersModal) {
+          lotteryApp.elements.importExistingWinnersModal.classList.add('hidden');
+        }
+      });
+      
+      lotteryApp.elements.resultModal.addEventListener('click', (e) => {
+        if (e.target === lotteryApp.elements.resultModal) {
+          lotteryApp.elements.resultModal.classList.add('hidden');
+          navigateToNextRound(); // 点击背景关闭也进入下一轮
+        }
+      });
+      
+      // 窗口大小变化时重新渲染词云
+      window.addEventListener('resize', () => {
+        if (!lotteryApp.isRunning) {
+          renderWordCloud();
+        }
+      });
+    }
+    
+    // 导航到下一轮
+    function navigateToNextRound() {
+      if (lotteryApp.currentRoundIndex < lotteryApp.rounds.length - 1) {
+        lotteryApp.currentRoundIndex++;
+      } else {
+        // 添加新轮次，默认10人
+        const newRound = {
+          id: lotteryApp.rounds.length + 1,
+          title: `第${lotteryApp.rounds.length + 1}轮抽奖`,
+          count: 10,
+          winners: []
+        };
+        lotteryApp.rounds.push(newRound);
+        lotteryApp.currentRoundIndex = lotteryApp.rounds.length - 1;
+      }
+      updateUI();
+    }
+    
+    // 渲染词云（圆形排列）
+    function renderWordCloud() {
+      clearWordCloud();
+      
+      const container = lotteryApp.elements.wordCloudContainer;
+      const containerWidth = container.clientWidth;
+      const containerHeight = container.clientHeight;
+      
+      // 计算容器中心
+      const centerX = containerWidth / 2;
+      const centerY = containerHeight / 2;
+      
+      // 计算最大半径（取容器较小边的一半并留出边距）
+      const maxRadius = Math.min(centerX, centerY) - 40;
+      
+      // 过滤掉已中奖的参与者
+      const availableParticipants = lotteryApp.participants.filter(
+        participant => !lotteryApp.usedParticipants.has(participant)
+      );
+      
+      // 如果没有可用参与者，显示提示
+      if (availableParticipants.length === 0) {
+        const emptyMessage = document.createElement('div');
+        emptyMessage.className = 'absolute inset-0 flex items-center justify-center text-gray-500';
+        emptyMessage.innerHTML = '<i class="fa fa-check-circle text-2xl mb-2 block"></i><p>所有参与者已中奖</p>';
+        container.appendChild(emptyMessage);
+        return;
+      }
+      
+      // 计算环的数量和每个环的半径
+      const ringCount = Math.ceil(Math.sqrt(availableParticipants.length / 6)); // 估计环的数量
+      const ringRadii = [];
+      
+      for (let i = 0; i < ringCount; i++) {
+        // 半径从内到外递增
+        ringRadii.push(maxRadius * (i + 1) / ringCount);
+      }
+      
+      // 为每个环分配名字数量
+      const namesPerRing = [];
+      let remainingNames = availableParticipants.length;
+      
+      for (let i = 0; i < ringCount; i++) {
+        // 外环可以容纳更多名字
+        const ratio = (i + 1) / ringCount;
+        const count = Math.ceil(remainingNames * ratio);
+        namesPerRing.push(count);
+        remainingNames -= count;
+        
+        if (remainingNames <= 0) break;
+      }
+      
+      // 创建词云项并按圆形排列
+      let nameIndex = 0;
+      
+      ringRadii.forEach((radius, ringIndex) => {
+        const count = namesPerRing[ringIndex] || 0;
+        if (count <= 0 || nameIndex >= availableParticipants.length) return;
+        
+        // 计算每个名字之间的角度间隔
+        const angleStep = (2 * Math.PI) / count;
+        
+        for (let i = 0; i < count && nameIndex < availableParticipants.length; i++) {
+          const name = availableParticipants[nameIndex];
+          
+          const item = document.createElement('div');
+          item.className = 'word-cloud-item';
+          item.textContent = name;
+          
+          // 随机样式
+          const color = lotteryApp.colors[Math.floor(Math.random() * lotteryApp.colors.length)];
+          // 根据环的大小调整字体大小，内环字体小，外环字体大
+          const fontSize = lotteryApp.fontSizeRange.min + 
+                          Math.floor((ringIndex / (ringCount - 1 || 1)) * 
+                          (lotteryApp.fontSizeRange.max - lotteryApp.fontSizeRange.min));
+          // 文字旋转角度与位置角度一致，使文字沿圆周方向排列
+          const rotation = (angleStep * i * 180 / Math.PI) % 360;
+          
+          item.style.color = color;
+          item.style.fontSize = `${fontSize}px`;
+          
+          // 计算位置（极坐标转直角坐标）
+          const angle = angleStep * i;
+          const x = centerX + radius * Math.cos(angle);
+          const y = centerY + radius * Math.sin(angle);
+          
+          // 计算文本旋转，使其沿圆周方向
+          let textRotation = rotation;
+          if (rotation > 90 && rotation < 270) {
+            textRotation = rotation + 180; // 翻转180度，避免文字倒置
+          }
+          
+          item.style.left = `${x}px`;
+          item.style.top = `${y}px`;
+          item.style.transform = `translate(-50%, -50%) rotate(${textRotation}deg)`;
+          
+          container.appendChild(item);
+          lotteryApp.wordCloudItems.push(item);
+          
+          nameIndex++;
+        }
+      });
+    }
+    
+    // 清除词云
+    function clearWordCloud() {
+      lotteryApp.wordCloudItems.forEach(item => item.remove());
+      lotteryApp.wordCloudItems = [];
+    }
+    
+    // 开始/停止抽奖
+    function toggleLottery() {
+      if (lotteryApp.isRunning) {
+        stopLottery();
+      } else {
+        startLottery();
+      }
+    }
+    
+    // 开始抽奖
+    function startLottery() {
+      if (lotteryApp.participants.length === 0) return;
+      
+      const currentRound = lotteryApp.rounds[lotteryApp.currentRoundIndex];
+      const availableParticipants = lotteryApp.participants.filter(
+        participant => !lotteryApp.usedParticipants.has(participant)
+      );
+      
+      // 验证中奖人数是否有效
+      if (currentRound.count < 1 || currentRound.count > 10) return;
+      
+      if (availableParticipants.length < currentRound.count) return;
+      
+      lotteryApp.isRunning = true;
+      lotteryApp.elements.startLotteryBtn.innerHTML = '<i class="fa fa-stop mr-2"></i>停止抽奖';
+      lotteryApp.elements.roundDescription.textContent = '抽奖进行中...';
+      
+      // 开始动画
+      animateWordCloud();
+    }
+    
+    // 停止抽奖
+    function stopLottery() {
+      lotteryApp.isRunning = false;
+      lotteryApp.elements.startLotteryBtn.innerHTML = '<i class="fa fa-play mr-2"></i>开始抽奖';
+      
+      // 取消动画
+      if (lotteryApp.animationFrameId) {
+        cancelAnimationFrame(lotteryApp.animationFrameId);
+        lotteryApp.animationFrameId = null;
+      }
+      
+      // 抽取中奖者
+      selectWinners();
+    }
+    
+    // 词云动画
+    function animateWordCloud() {
+      if (!lotteryApp.isRunning) return;
+      
+      const container = lotteryApp.elements.wordCloudContainer;
+      const containerWidth = container.clientWidth;
+      const containerHeight = container.clientHeight;
+      const centerX = containerWidth / 2;
+      const centerY = containerHeight / 2;
+      
+      // 更新每个词的位置和样式
+      lotteryApp.wordCloudItems.forEach(item => {
+        // 获取当前位置和旋转角度
+        const currentLeft = parseFloat(item.style.left);
+        const currentTop = parseFloat(item.style.top);
+        const transform = item.style.transform;
+        const rotateMatch = transform.match(/rotate\(([^)]+)\)/);
+        const currentRotation = rotateMatch ? parseFloat(rotateMatch[1]) : 0;
+        
+        // 围绕中心旋转的动画
+        const angle = Math.atan2(currentTop - centerY, currentLeft - centerX);
+        const radius = Math.sqrt(Math.pow(currentLeft - centerX, 2) + Math.pow(currentTop - centerY, 2));
+        
+        // 缓慢旋转
+        const newAngle = angle + 0.01;
+        const newX = centerX + radius * Math.cos(newAngle);
+        const newY = centerY + radius * Math.sin(newAngle);
+        
+        // 轻微调整位置
+        item.style.left = `${newX}px`;
+        item.style.top = `${newY}px`;
+        
+        // 旋转文字
+        const newRotation = currentRotation + 1;
+        item.style.transform = transform.replace(/rotate\([^)]+\)/, `rotate(${newRotation}deg)`);
+        
+        // 随机缩放
+        const scale = 0.9 + Math.random() * 0.2;
+        if (transform.includes('scale')) {
+          item.style.transform = item.style.transform.replace(/scale\([^)]+\)/, `scale(${scale})`);
+        } else {
+          item.style.transform += ` scale(${scale})`;
+        }
+      });
+      
+      lotteryApp.animationFrameId = requestAnimationFrame(animateWordCloud);
+    }
+    
+    // 抽取中奖者
+    function selectWinners() {
+      const currentRound = lotteryApp.rounds[lotteryApp.currentRoundIndex];
+      const availableParticipants = lotteryApp.participants.filter(
+        participant => !lotteryApp.usedParticipants.has(participant)
+      );
+      
+      // 随机抽取中奖者
+      const winners = [];
+      const shuffled = [...availableParticipants].sort(() => 0.5 - Math.random());
+      
+      for (let i = 0; i < currentRound.count; i++) {
+        if (shuffled[i]) {
+          winners.push(shuffled[i]);
+          lotteryApp.usedParticipants.add(shuffled[i]);
+        }
+      }
+      
+      // 保存中奖者
+      currentRound.winners = winners;
+      
+      // 更新UI
+      lotteryApp.elements.roundDescription.textContent = `${currentRound.title}已结束`;
+      
+      // 显示中奖结果
+      showResultModal(winners);
+      
+      // 更新词云和中奖名单
+      updateUI();
+    }
+    
+    // 显示中奖结果模态框
+    function showResultModal(winners) {
+      const currentRound = lotteryApp.rounds[lotteryApp.currentRoundIndex];
+      
+      lotteryApp.elements.resultRoundTitle.textContent = `${currentRound.title}结果`;
+      
+      // 清空结果容器
+      lotteryApp.elements.resultNames.innerHTML = '';
+      
+      // 添加中奖者
+      winners.forEach((winner, index) => {
+        const winnerElement = document.createElement('div');
+        winnerElement.className = 'bg-gray-800 bg-opacity-70 rounded-lg p-4 text-center prize-animation';
+        winnerElement.style.animationDelay = `${index * 0.1}s`;
+        
+        const medalColors = ['text-yellow-400', 'text-gray-400', 'text-orange-600'];
+        const medalIcon = index < 3 ? 
+          `<i class="fa fa-trophy ${medalColors[index]} text-2xl mb-2"></i>` : 
+          `<i class="fa fa-star text-primary text-2xl mb-2"></i>`;
+        
+        winnerElement.innerHTML = `
+          <div class="flex justify-center">
+            ${medalIcon}
+          </div>
+          <h4 class="text-xl font-bold text-shadow">${winner}</h4>
+          <p class="text-gray-400 text-sm">${index + 1}号中奖者</p>
+        `;
+        
+        lotteryApp.elements.resultNames.appendChild(winnerElement);
+      });
+      
+      // 显示模态框
+      lotteryApp.elements.resultModal.classList.remove('hidden');
+    }
+    
+    // 渲染中奖名单（按轮次倒序）
+    function renderWinnersList() {
+      const winnersContainer = lotteryApp.elements.winnersContainer;
+      
+      // 检查是否有中奖记录
+      const hasWinners = lotteryApp.rounds.some(round => round.winners.length > 0) || 
+                        lotteryApp.usedParticipants.size > 0;
+      
+      if (!hasWinners) {
+        winnersContainer.innerHTML = `
+          <div class="text-center text-gray-500 py-8">
+            <i class="fa fa-trophy text-4xl mb-3 text-gray-700"></i>
+            <p>暂无中奖记录</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // 清空容器
+      winnersContainer.innerHTML = '';
+      
+      // 先添加导入的已中奖者（未在任何轮次中）
+      const importedWinners = Array.from(lotteryApp.usedParticipants).filter(winner => 
+        !lotteryApp.rounds.some(round => round.winners.includes(winner))
+      );
+      
+      if (importedWinners.length > 0) {
+        const importedWinnersElement = document.createElement('div');
+        importedWinnersElement.className = 'round-winners';
+        importedWinnersElement.dataset.round = 'imported';
+        
+        importedWinnersElement.innerHTML = `
+          <h3 class="text-lg font-bold mb-2 flex items-center">
+            <span class="inline-block w-6 h-6 rounded-full bg-accent flex items-center justify-center text-xs mr-2">
+              <i class="fa fa-trophy"></i>
+            </span>
+            导入的已中奖者
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${importedWinners.map(winner => `
+              <div class="bg-gray-800 bg-opacity-50 rounded-lg p-2 text-center text-sm">
+                <span>${winner}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        
+        winnersContainer.appendChild(importedWinnersElement);
+      }
+      
+      // 按轮次倒序添加中奖者（最新的在最上面）
+      const reversedRounds = [...lotteryApp.rounds].reverse();
+      
+      reversedRounds.forEach((round) => {
+        if (round.winners.length === 0) return;
+        
+        const roundElement = document.createElement('div');
+        roundElement.className = 'round-winners';
+        roundElement.dataset.round = round.id;
+        
+        roundElement.innerHTML = `
+          <h3 class="text-lg font-bold mb-2 flex items-center">
+            <span class="inline-block w-6 h-6 rounded-full bg-primary flex items-center justify-center text-xs mr-2">${round.id}</span>
+            ${round.title}
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            ${round.winners.map(winner => `
+              <div class="bg-gray-800 bg-opacity-50 rounded-lg p-2 text-center text-sm">
+                <span>${winner}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        
+        winnersContainer.appendChild(roundElement);
+      });
+    }
+    
+    // 渲染轮次标签
+    function renderRoundTabs() {
+      const tabsContainer = document.querySelector('.flex.border-b');
+      
+      // 保留"全部"标签，清除其他标签
+      const allTab = tabsContainer.querySelector('[data-round="all"]');
+      tabsContainer.innerHTML = '';
+      tabsContainer.appendChild(allTab);
+      
+      // 检查是否有导入的已中奖者
+      const hasImportedWinners = Array.from(lotteryApp.usedParticipants).some(winner => 
+        !lotteryApp.rounds.some(round => round.winners.includes(winner))
+      );
+      
+      // 添加导入的已中奖者标签
+      if (hasImportedWinners) {
+        const importedTab = document.createElement('button');
+        importedTab.className = 'round-tab px-4 py-2 text-gray-400 border-b-2 border-transparent hover:text-gray-300';
+        importedTab.dataset.round = 'imported';
+        importedTab.textContent = '已导入中奖者';
+        
+        tabsContainer.appendChild(importedTab);
+        
+        // 添加点击事件
+        importedTab.addEventListener('click', () => {
+          // 更新标签样式
+          document.querySelectorAll('.round-tab').forEach(t => {
+            t.classList.remove('text-primary', 'border-primary', 'font-medium');
+            t.classList.add('text-gray-400', 'border-transparent');
+          });
+          importedTab.classList.remove('text-gray-400', 'border-transparent');
+          importedTab.classList.add('text-primary', 'border-primary', 'font-medium');
+          
+          // 筛选中奖名单
+          filterWinnersList('imported');
+        });
+      }
+      
+      // 按轮次倒序添加标签（最新的在前面）
+      const reversedRounds = [...lotteryApp.rounds].reverse();
+      
+      reversedRounds.forEach(round => {
+        if (round.winners.length === 0) return;
+        
+        const tab = document.createElement('button');
+        tab.className = 'round-tab px-4 py-2 text-gray-400 border-b-2 border-transparent hover:text-gray-300';
+        tab.dataset.round = round.id;
+        tab.textContent = `第${round.id}轮`;
+        
+        tabsContainer.appendChild(tab);
+        
+        // 添加点击事件
+        tab.addEventListener('click', () => {
+          // 更新标签样式
+          document.querySelectorAll('.round-tab').forEach(t => {
+            t.classList.remove('text-primary', 'border-primary', 'font-medium');
+            t.classList.add('text-gray-400', 'border-transparent');
+          });
+          tab.classList.remove('text-gray-400', 'border-transparent');
+          tab.classList.add('text-primary', 'border-primary', 'font-medium');
+          
+          // 筛选中奖名单
+          const roundId = tab.dataset.round;
+          filterWinnersList(roundId);
+        });
+      });
+      
+      // 默认选中"全部"标签
+      allTab.classList.remove('text-gray-400', 'border-transparent');
+      allTab.classList.add('text-primary', 'border-primary', 'font-medium');
+      
+      // 添加"全部"标签点击事件
+      allTab.addEventListener('click', () => {
+        document.querySelectorAll('.round-tab').forEach(t => {
+          t.classList.remove('text-primary', 'border-primary', 'font-medium');
+          t.classList.add('text-gray-400', 'border-transparent');
+        });
+        allTab.classList.remove('text-gray-400', 'border-transparent');
+        allTab.classList.add('text-primary', 'border-primary', 'font-medium');
+        
+        filterWinnersList('all');
+      });
+    }
+    
+    // 筛选中奖名单
+    function filterWinnersList(roundId) {
+      const roundWinnersElements = document.querySelectorAll('.round-winners');
+      
+      if (roundId === 'all') {
+        roundWinnersElements.forEach(el => el.classList.remove('hidden'));
+      } else {
+        roundWinnersElements.forEach(el => {
+          if (el.dataset.round === roundId) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+      }
+    }
+    
+    // 导入参与者
+    function importParticipants() {
+      const nameList = lotteryApp.elements.nameListTextarea.value.trim();
+      
+      if (!nameList) {
+        alert('请输入或粘贴参与者名单');
+        return;
+      }
+      
+      // 按行分割名字
+      const names = nameList.split('\n')
+        .map(name => name.trim())
+        .filter(name => name);
+      
+      if (names.length === 0) {
+        alert('未找到有效的参与者名单');
+        return;
+      }
+      
+      // 更新参与者列表
+      lotteryApp.participants = names;
+      
+      // 关闭模态框
+      lotteryApp.elements.importModal.classList.add('hidden');
+      
+      // 清空文本area
+      lotteryApp.elements.nameListTextarea.value = '';
+      
+      // 更新UI
+      updateUI();
+      
+      alert(`成功导入 ${names.length} 名参与者`);
+    }
+    
+    // 导入已中奖名单
+    function importExistingWinners() {
+      const winnersList = lotteryApp.elements.existingWinnersList.value.trim();
+      
+      if (!winnersList) {
+        alert('请输入或粘贴已中奖者名单');
+        return;
+      }
+      
+      // 按行分割名字
+      const winners = winnersList.split('\n')
+        .map(name => name.trim())
+        .filter(name => name);
+      
+      if (winners.length === 0) {
+        alert('未找到有效的已中奖者名单');
+        return;
+      }
+      
+      // 检查是否有不在参与者列表中的名字
+      const invalidWinners = winners.filter(winner => !lotteryApp.participants.includes(winner));
+      
+      if (invalidWinners.length > 0) {
+        if (!confirm(`以下 ${invalidWinners.length} 名中奖者不在参与者列表中，是否仍然导入？\n${invalidWinners.join('\n')}`)) {
+          return;
+        }
+      }
+      
+      // 添加到已中奖集合
+      winners.forEach(winner => {
+        lotteryApp.usedParticipants.add(winner);
+      });
+      
+      // 关闭模态框
+      lotteryApp.elements.importExistingWinnersModal.classList.add('hidden');
+      
+      // 清空文本area
+      lotteryApp.elements.existingWinnersList.value = '';
+      
+      // 更新UI
+      updateUI();
+      
+      alert(`成功导入 ${winners.length} 名已中奖者`);
+    }
+    
+    // 处理参与者文件上传
+    function handleFileUpload(e) {
+      const file = e.target.files[0];
+      
+      if (!file) return;
+      
+      const reader = new FileReader();
+      
+      reader.onload = function(e) {
+        const content = e.target.result;
+        lotteryApp.elements.nameListTextarea.value = content;
+      };
+      
+      reader.readAsText(file);
+    }
+    
+    // 处理已中奖者文件上传
+    function handleExistingWinnersFileUpload(e) {
+      const file = e.target.files[0];
+      
+      if (!file) return;
+      
+      const reader = new FileReader();
+      
+      reader.onload = function(e) {
+        const content = e.target.result;
+        lotteryApp.elements.existingWinnersList.value = content;
+      };
+      
+      reader.readAsText(file);
+    }
+    
+    // 导出中奖名单
+    function exportWinners() {
+      // 检查是否有中奖记录
+      const hasWinners = lotteryApp.usedParticipants.size > 0;
+      
+      if (!hasWinners) {
+        alert('暂无中奖记录');
+        return;
+      }
+      
+      // 生成导出内容
+      let exportContent = '炫酷年会抽奖 - 中奖名单\n';
+      exportContent += '===============================\n\n';
+      
+      // 添加导入的已中奖者
+      const importedWinners = Array.from(lotteryApp.usedParticipants).filter(winner => 
+        !lotteryApp.rounds.some(round => round.winners.includes(winner))
+      );
+      
+      if (importedWinners.length > 0) {
+        exportContent += '导入的已中奖者\n';
+        exportContent += '-------------------------------\n';
+        exportContent += importedWinners.map((winner, i) => `${i + 1}. ${winner}`).join('\n');
+        exportContent += '\n\n';
+      }
+      
+      // 按轮次倒序添加各轮次中奖者
+      const reversedRounds = [...lotteryApp.rounds].reverse();
+      
+      reversedRounds.forEach((round) => {
+        if (round.winners.length === 0) return;
+        
+        exportContent += `${round.title}\n`;
+        exportContent += `${'-'.repeat(round.title.length)}\n`;
+        exportContent += round.winners.map((winner, i) => `${i + 1}. ${winner}`).join('\n');
+        exportContent += '\n\n';
+      });
+      
+      // 创建下载链接
+      const blob = new Blob([exportContent], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      
+      a.href = url;
+      a.download = `年会抽奖中奖名单_${new Date().toLocaleDateString()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      
+      // 清理
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 0);
+    }
+    
+    // 初始化应用
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
